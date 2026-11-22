@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadHistory, saveHistory } from '../src/lib/history';
+import { exampleText, type Generation } from '../src/lib/tools';
+const memory=new Map<string,string>();
+Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:(key:string)=>memory.get(key)??null,setItem:(key:string,value:string)=>memory.set(key,value)}});
+const item: Generation={id:'history-test',tool:'summary',text:exampleText,style:'Информационный',audience:'Студенты',result:'Резюме материала',createdAt:'2026-11-21T12:00:00.000Z',demo:false};
+test('history keeps latest 50 and restores all generation fields',()=>{saveHistory(Array.from({length:51},(_,i)=>({...item,id:String(i)})));const restored=loadHistory();assert.equal(restored.length,50);assert.deepEqual(restored[0],{...item,id:'0'});assert.equal(restored[49].id,'49');});
+test('malformed records are skipped; invalid JSON throws a recoverable error',()=>{memory.set('medialab-history-v1',JSON.stringify([item,{tool:'unknown'}]));assert.equal(loadHistory().length,1);memory.set('medialab-history-v1','corrupt');assert.throws(loadHistory);});
+test('deleting an item is persisted',()=>{saveHistory([item]);saveHistory(loadHistory().filter(i=>i.id!==item.id));assert.equal(loadHistory().length,0);});
